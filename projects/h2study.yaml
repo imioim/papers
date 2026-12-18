@@ -1,0 +1,107 @@
+# h2study(유럽 해상풍력 연계 수전해 fsQCA) 대조 설정
+# 경로는 --base 기준. 기본 구성: <base>/h2study, <base>/hydrogen 저장소 사본, <base>/manuscripts 에 저자가 올린 원고.
+#
+# 이 파일의 기준(어떤 사업을 '상업 규모 성립'으로 볼지 등)은 저자가 정한다.
+# 도구는 적힌 기준대로 세기만 한다.
+
+documents:
+  ko_v5.0:    {path: h2study/paper/offshore_wind_electrolysis_fsQCA_ko_v5.0_2026-12.pdf, decimals: true}
+  en_v2.6:    {path: manuscripts/en_v2.6.pdf, decimals: true, optional: true}
+  orig_v6.5:  {path: hydrogen/paper/PSCHE_Korea_green_hydrogen_policy_v6.5_2026-12.pdf, decimals: false}
+  page_h2study:  {path: h2study/docs/index.html, decimals: true}
+  page_hydrogen: {path: hydrogen/docs/index.html, decimals: false}
+  readme_h2study: {path: h2study/README.md, decimals: true}
+
+results:
+  - h2study/data/01_european_cases/result_v8.txt
+
+# 결과 파일에 없지만 저자가 따로 확인한 값 (값: 확인 근거)
+verified_decimals:
+  "0.285": "v6.5 수정 때 재계산으로 확인"
+
+cases:
+  csv: h2study/data/01_european_cases/fsqca_input_v8.csv
+  filter: "exclude_candidate == 0"          # 본 분석 45건
+  join:
+    xlsx: h2study/data/01_european_cases/european_cases_coding_v7.xlsx
+    sheet: 코딩표
+    left_on: id
+    right_on: "No"
+    columns: {"용량 MWel": MW}
+
+name_column: case
+capacity_column: MW
+membership_cut: 0.5   # 소속값이 0.5를 넘으면 조건을 갖춘 것으로 본다
+
+# 집합: 원고에서 이 별칭으로 가리키는 사업 묶음
+sets:
+  commercial_realized:
+    label: 상업 규모 성립
+    # 기준: OUT 0.9 이상(가동·투자 결정·건설) 11건 가운데 건설 중 연구 실증 H2Mare를 뺀 10건.
+    # 원고의 "상업 규모로 성립한 10건"에 맞춘 것이므로 저자 확인 대상.
+    query: "OUT >= 0.9 and case != 'H2Mare'"
+    aliases:
+      - "re:상업\\s*규모로\\s*성립한\\s*(\\d+)\\s*건"
+      - "re:\\b(\\w+)\\s+(?:commercially\\s+realized|projects\\s+realized\\s+at\\s+commercial\\s+scale)"
+
+conditions:
+  PORT:   ["산업단지·항만 입지", "항만 입지", "industrial or port", "industrial and port", "port siting", "port site"]
+  GRID:   ["계통 접속", "grid connection"]
+  OFFTAKE: ["수요처 확보", "수요처를 확보", "secured offtake"]
+  INTEGRATION: ["물리적 통합", "물리적으로 연결", "physical integration", "physically integrated", "physically connected", "physically linked"]
+  SMALL:  ["소규모", "small scale", "small-scale"]
+  SUPPORT: ["공적 지원", "public support"]
+
+all_conditions_aliases: ["여섯 조건을 모두", "여섯 가지 조건을 모두", "6가지 조건을 모두", "all six conditions"]
+
+# 건수 주장: 원고의 "<이름> N건"을 코딩표에서 다시 센 값과 대조
+counts:
+  # 진행 상태별 건수는 "진행 상태는 …" 문장에서만 센다(IEA 전체·한국 건수와 섞이지 않게).
+  - {label: 가동, context: "진행\\s*상태는", query: "status == 'Operational'", patterns: ["가동\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 투자 결정·건설, context: "진행\\s*상태는", query: "status == 'FID/Construction'", patterns: ["투자\\s*결정·건설\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 실증, query: "status == 'DEMO'", patterns: ["진행\\s*상태는[^.]*실증\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 취소, context: "진행\\s*상태는", query: "status == 'Cancelled'", patterns: ["취소\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 휴면, context: "진행\\s*상태는", query: "status == 'Dormant'", patterns: ["휴면\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 보류, context: "진행\\s*상태는", query: "status == 'On hold'", patterns: ["보류\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 중단(취소·휴면·보류), query: "status in ['Cancelled','Dormant','On hold']",
+     patterns: ["중단\\s*(?:사례\\s*)?(?P<n>\\d+)\\s*건\\s*(?:가운데|중|의|에서)", "(?P<n>\\d+)\\s+(?:stalled|abandoned|non-realized)\\s+(?:projects|cases)"]}
+  - {label: 수요처 확보 후 중단, query: "OFFTAKE == 1 and status in ['Cancelled','Dormant','On hold']",
+     patterns: ["수요처를\\s*확보하고도\\s*중단된\\s*사업이\\s*(?P<n>\\d+)\\s*건",
+                "(?P<n>\\w+)\\s+projects\\s+with\\s+secured\\s+offtake\\s+also\\s+stalled"]}
+  - {label: 분석 대상, query: "exclude_candidate == 0", patterns: ["분석\\s*대상\\s*(?P<n>\\d+)\\s*건", "(?:fsQCA\\)?\\s+to|analy[sz]ed)\\s+(?P<n>\\d+)\\s+European"]}
+  - {label: 네덜란드, context: "국가별|분석 대상", query: "country == 'NLD'", patterns: ["네덜란드\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 독일, context: "국가별|분석 대상", query: "country == 'DEU'", patterns: ["독일\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 영국, context: "국가별|분석 대상", query: "country == 'GBR'", patterns: ["영국\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 벨기에, context: "국가별|분석 대상", query: "country == 'BEL'", patterns: ["벨기에\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 아일랜드, context: "국가별|분석 대상", query: "country == 'IRL'", patterns: ["아일랜드\\s*(?P<n>\\d+)\\s*건"]}
+  - {label: 프랑스, context: "국가별|분석 대상", query: "country == 'FRA'", patterns: ["프랑스\\s*(?P<n>\\d+)\\s*건"]}
+
+# 판 간 일치: 같은 주제를 말하는 문장의 건수를 모든 판에서 모아 비교
+topics:
+  - id: 중단 사유 중 수요처 철회·불확실 건수
+    max_distance: 15
+    en_max_distance: 60
+    ko: ["수요처\\s*(?:철회|확보의\\s*어려움|불확실)"]
+    en: ["(?:offtake|offtaker|buyer|demand)s?\\b[^.]{0,30}?(?:withdr|uncertain|difficult|lack)",
+         "(?:withdr|uncertain|difficult|lack)\\w*\\s+(?:of\\s+)?(?:an?\\s+)?(?:offtake|offtaker|buyer)"]
+  - id: 수요처를 확보하고도 중단된 사업 수
+    max_distance: 40
+    en_side: before
+    ko: ["수요처를\\s*확보하고도\\s*중단된\\s*(?:사업이\\s*)?\\d+\\s*건"]
+    en: ["secured\\s+offtake\\s+also\\s+(?:stalled|abandoned)", "offtake[^.]{0,30}(?:stalled|abandoned|stopped)"]
+  - id: 공적 지원 배정 뒤 중단 건수
+    max_distance: 25
+    ko: ["지원(?:이|을)\\s*배정된\\s*뒤에?\\s*중단"]
+    en: ["after\\s+public\\s+support\\s+had\\s+been\\s+awarded"]
+  - id: 해상 수전해 구상 건수
+    max_distance: 25
+    ko: ["해상\\s*수전해를\\s*택한\\s*구상"]
+    en: ["concepts\\s+using\\s+offshore\\s+electrolysis"]
+  - id: 같은 조건을 갖추고 중단된 사업 수
+    max_distance: 25
+    ko: ["같은\\s*조건을\\s*갖춘"]
+    en: ["with\\s+the\\s+same\\s+(?:configuration|conditions)"]
+  - id: 한국 재생전력 수전해 사업 수
+    max_distance: 25
+    ko: ["한국의\\s*재생전력\\s*수전해\\s*사업"]
+    en: ["Korea's\\s+\\d+\\s+renewable"]

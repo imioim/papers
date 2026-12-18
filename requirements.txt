@@ -1,0 +1,4 @@
+pandas>=2.0
+openpyxl>=3.1
+pyyaml>=6.0
+pypdf>=4.0   # pdftotext(poppler)가 없을 때만 사용
